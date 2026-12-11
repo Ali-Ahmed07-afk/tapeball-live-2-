@@ -1,0 +1,6 @@
+{
+  "name": "TapeBall Live",
+  "description": "Fast tape-ball cricket live scoring, ball-by-ball commentary, live stream viewer, and OTP-synced tournament manager with automatic NRR tie-breaker playoffs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

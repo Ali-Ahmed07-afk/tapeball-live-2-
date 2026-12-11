@@ -1,0 +1,240 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'aliahmed15may08@gmail.com';
+    }
+
+    // Validation Blueprint: Tournament
+    function isValidTournament(data, tournamentId) {
+      return data.keys().hasAll([
+          'id', 'otpCode', 'name', 'ownerId', 'oversPerMatch',
+          'wicketsPerInnings', 'teams', 'fixtures', 'status',
+          'champion', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'otpCode', 'name', 'ownerId', 'oversPerMatch',
+          'wicketsPerInnings', 'teams', 'fixtures', 'status',
+          'champion', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == tournamentId
+        && data.otpCode is string
+        && data.otpCode.size() >= 6
+        && data.otpCode.size() <= 12
+        && data.otpCode.matches('^[A-Z0-9]+$')
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.oversPerMatch is int
+        && data.oversPerMatch >= 1
+        && data.oversPerMatch <= 50
+        && data.wicketsPerInnings is int
+        && data.wicketsPerInnings >= 1
+        && data.wicketsPerInnings <= 10
+        && data.teams is list
+        && data.teams.size() >= 2
+        && data.teams.size() <= 16
+        && data.teams[0] is string
+        && data.fixtures is list
+        && data.fixtures.size() <= 64
+        && (data.fixtures.size() == 0 || data.fixtures[0] is map)
+        && data.status in ['league', 'tiebreaker', 'knockouts', 'completed']
+        && data.champion is string
+        && data.champion.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Innings Summary Map
+    function isValidInnings(inn) {
+      return inn is map
+        && inn.keys().hasAll(['battingTeam', 'runs', 'wickets', 'legalBalls', 'wides', 'noBalls'])
+        && inn.keys().hasOnly(['battingTeam', 'runs', 'wickets', 'legalBalls', 'wides', 'noBalls'])
+        && inn.battingTeam is string
+        && inn.battingTeam.size() <= 50
+        && inn.runs is int && inn.runs >= 0 && inn.runs <= 2000
+        && inn.wickets is int && inn.wickets >= 0 && inn.wickets <= 10
+        && inn.legalBalls is int && inn.legalBalls >= 0 && inn.legalBalls <= 300
+        && inn.wides is int && inn.wides >= 0 && inn.wides <= 200
+        && inn.noBalls is int && inn.noBalls >= 0 && inn.noBalls <= 200;
+    }
+
+    // Validation Blueprint: Super Over
+    function isValidSuperOver(so) {
+      return so is map
+        && so.keys().hasAll([
+          'active', 'round', 'status', 'currentInnings', 'battingFirst',
+          'oversLimit', 'wicketsLimit', 'innings1', 'innings2', 'ballEvents'
+        ])
+        && so.keys().hasOnly([
+          'active', 'round', 'status', 'currentInnings', 'battingFirst',
+          'oversLimit', 'wicketsLimit', 'innings1', 'innings2', 'ballEvents'
+        ])
+        && so.active is bool
+        && so.round is int && so.round >= 0 && so.round <= 20
+        && so.status in ['live', 'innings_break', 'super_over_break', 'completed']
+        && so.currentInnings in [1, 2]
+        && so.battingFirst is string && so.battingFirst.size() <= 50
+        && so.oversLimit is int && so.oversLimit >= 1 && so.oversLimit <= 5
+        && so.wicketsLimit is int && so.wicketsLimit >= 1 && so.wicketsLimit <= 10
+        && isValidInnings(so.innings1)
+        && isValidInnings(so.innings2)
+        && so.ballEvents is list
+        && so.ballEvents.size() <= 100
+        && (so.ballEvents.size() == 0 || so.ballEvents[0] is map);
+    }
+
+    // Validation Blueprint: Match
+    function isValidMatch(data, matchId) {
+      return data.keys().hasAll([
+          'id', 'shareCode', 'mode', 'tournamentId', 'stage', 'ownerId',
+          'teamA', 'teamB', 'oversLimit', 'wicketsLimit', 'streamUrl',
+          'status', 'currentInnings', 'battingFirst', 'innings1', 'innings2',
+          'winner', 'resultText', 'ballEvents', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'shareCode', 'mode', 'tournamentId', 'stage', 'ownerId',
+          'teamA', 'teamB', 'oversLimit', 'wicketsLimit', 'streamUrl',
+          'status', 'currentInnings', 'battingFirst', 'innings1', 'innings2',
+          'superOver', 'winner', 'resultText', 'ballEvents', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == matchId
+        && data.shareCode is string
+        && data.shareCode.size() >= 6
+        && data.shareCode.size() <= 16
+        && data.shareCode.matches('^[A-Z0-9_\\-]+$')
+        && data.mode in ['single', 'tournament']
+        && data.tournamentId is string
+        && data.tournamentId.size() <= 32
+        && data.stage in ['single', 'league', 'tiebreaker', 'semifinal', 'final']
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.teamA is string && data.teamA.size() >= 1 && data.teamA.size() <= 50
+        && data.teamB is string && data.teamB.size() >= 1 && data.teamB.size() <= 50
+        && data.oversLimit is int && data.oversLimit >= 1 && data.oversLimit <= 50
+        && data.wicketsLimit is int && data.wicketsLimit >= 1 && data.wicketsLimit <= 10
+        && data.streamUrl is string && data.streamUrl.size() <= 300
+        && data.status in ['live', 'innings_break', 'super_over_break', 'completed']
+        && data.currentInnings in [1, 2]
+        && data.battingFirst is string && data.battingFirst.size() >= 1 && data.battingFirst.size() <= 50
+        && isValidInnings(data.innings1)
+        && isValidInnings(data.innings2)
+        && (!('superOver' in data) || isValidSuperOver(data.superOver))
+        && data.winner is string && data.winner.size() <= 60
+        && data.resultText is string && data.resultText.size() <= 160
+        && data.ballEvents is list
+        && data.ballEvents.size() <= 400
+        && (data.ballEvents.size() == 0 || data.ballEvents[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /tournaments/{tournamentId} {
+      // Exact-OTP lookup for cross-country viewers (no PII in tournament documents)
+      allow get: if isValidId(tournamentId);
+      // Owner-scoped list query only
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(tournamentId)
+        && isValidTournament(incoming(), tournamentId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(tournamentId)
+        && isValidTournament(incoming(), tournamentId)
+        && incoming().id == existing().id
+        && incoming().otpCode == existing().otpCode
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (existing().ownerId == request.auth.uid && existing().status != 'completed'))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fixtures', 'status', 'champion', 'updatedAt', 'oversPerMatch', 'wicketsPerInnings', 'name'
+        ]);
+
+      allow delete: if isVerified()
+        && isValidId(tournamentId)
+        && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    match /matches/{matchId} {
+      // Exact-ID lookup for live viewers
+      allow get: if isValidId(matchId);
+      // Owner-scoped list query only
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(matchId)
+        && isValidMatch(incoming(), matchId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().mode == 'single'
+          || (
+            incoming().mode == 'tournament'
+            && isValidId(incoming().tournamentId)
+            && exists(/databases/$(database)/documents/tournaments/$(incoming().tournamentId))
+            && get(/databases/$(database)/documents/tournaments/$(incoming().tournamentId)).data.ownerId == request.auth.uid
+          )
+        );
+
+      allow update: if isVerified()
+        && isValidId(matchId)
+        && isValidMatch(incoming(), matchId)
+        && incoming().id == existing().id
+        && incoming().shareCode == existing().shareCode
+        && incoming().mode == existing().mode
+        && incoming().tournamentId == existing().tournamentId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (existing().ownerId == request.auth.uid && existing().status != 'completed'))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'currentInnings', 'battingFirst', 'innings1', 'innings2',
+          'superOver', 'winner', 'resultText', 'ballEvents', 'streamUrl', 'oversLimit', 'wicketsLimit', 'updatedAt'
+        ]);
+
+      allow delete: if isVerified()
+        && isValidId(matchId)
+        && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+  }
+}

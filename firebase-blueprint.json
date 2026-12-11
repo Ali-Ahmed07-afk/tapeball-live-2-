@@ -1,0 +1,240 @@
+{
+  "entities": {
+    "Tournament": {
+      "title": "Tournament",
+      "description": "A tape-ball cricket tournament managed by an admin and shared globally via a 6-digit OTP code.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique tournament document ID matching the OTP code."
+        },
+        "otpCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$",
+          "description": "Shareable OTP code for viewers anywhere in the world."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Tournament display name."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase UID of the tournament admin."
+        },
+        "oversPerMatch": {
+          "type": "integer",
+          "description": "Default number of overs per innings."
+        },
+        "wicketsPerInnings": {
+          "type": "integer",
+          "description": "Default number of wickets per innings."
+        },
+        "teams": {
+          "type": "array",
+          "description": "List of participating team names (2 to 16 teams)."
+        },
+        "fixtures": {
+          "type": "array",
+          "description": "Scheduled and completed tournament match summaries (up to 64 fixtures)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["league", "tiebreaker", "knockouts", "completed"],
+          "description": "Current stage of the tournament."
+        },
+        "champion": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Tournament winning team name once completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "otpCode",
+        "name",
+        "ownerId",
+        "oversPerMatch",
+        "wicketsPerInnings",
+        "teams",
+        "fixtures",
+        "status",
+        "champion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Live or completed tape-ball cricket match with ball-by-ball commentary and optional stream URL.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique match ID and share code."
+        },
+        "shareCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9_\\-]+$",
+          "description": "Short match share code for live viewers."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["single", "tournament"],
+          "description": "Whether this is a standalone single match or part of a tournament."
+        },
+        "tournamentId": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Parent tournament OTP ID when mode is tournament, otherwise empty string."
+        },
+        "stage": {
+          "type": "string",
+          "enum": ["single", "league", "tiebreaker", "semifinal", "final"],
+          "description": "Stage of the match."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase UID of the match scorer/admin."
+        },
+        "teamA": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "First team name."
+        },
+        "teamB": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "Second team name."
+        },
+        "oversLimit": {
+          "type": "integer",
+          "description": "Total overs per innings."
+        },
+        "wicketsLimit": {
+          "type": "integer",
+          "description": "Total wickets per innings."
+        },
+        "streamUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional live stream link (e.g., YouTube Live URL)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["live", "innings_break", "super_over_break", "completed"],
+          "description": "Current live status of the match."
+        },
+        "currentInnings": {
+          "type": "integer",
+          "description": "Active innings (1 or 2)."
+        },
+        "battingFirst": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "Name of the team batting first."
+        },
+        "innings1": {
+          "type": "object",
+          "description": "First innings summary totals."
+        },
+        "innings2": {
+          "type": "object",
+          "description": "Second innings summary totals."
+        },
+        "superOver": {
+          "type": "object",
+          "description": "Optional 1-over Super Over tie-breaker state when main match scores are tied."
+        },
+        "winner": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Winning team name."
+        },
+        "resultText": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Human-readable match result summary."
+        },
+        "ballEvents": {
+          "type": "array",
+          "description": "Ordered ball-by-ball scoring events and commentary (max 400)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "shareCode",
+        "mode",
+        "tournamentId",
+        "stage",
+        "ownerId",
+        "teamA",
+        "teamB",
+        "oversLimit",
+        "wicketsLimit",
+        "streamUrl",
+        "status",
+        "currentInnings",
+        "battingFirst",
+        "innings1",
+        "innings2",
+        "winner",
+        "resultText",
+        "ballEvents",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/tournaments/{tournamentId}": {
+      "schema": { "$ref": "#/entities/Tournament" },
+      "description": "Tournament records keyed by 6-digit OTP code for instant cross-country viewer lookup and admin management."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/Match" },
+      "description": "Live single and tournament match scorecards, ball-by-ball commentary, and stream links."
+    }
+  }
+}
